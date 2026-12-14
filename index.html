@@ -1,308 +1,546 @@
-
-  <script>
-    const DATA_SOURCES = {
-      matches: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR04Be8HqLrsvC7LPbcZjXvk_IqfewWynnJueuMbi4yjrR3nAN7ZRen6JE8rCr6O123Oq_3vlQHW0JL/pub?gid=0&single=true&output=csv",
-      clips: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR04Be8HqLrsvC7LPbcZjXvk_IqfewWynnJueuMbi4yjrR3nAN7ZRen6JE8rCr6O123Oq_3vlQHW0JL/pub?gid=1550138683&single=true&output=csv",
-      streamers: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR04Be8HqLrsvC7LPbcZjXvk_IqfewWynnJueuMbi4yjrR3nAN7ZRen6JE8rCr6O123Oq_3vlQHW0JL/pub?gid=110250267&single=true&output=csv",
-      pastes: "https://docs.google.com/spreadsheets/d/e/2PACX-1vR04Be8HqLrsvC7LPbcZjXvk_IqfewWynnJueuMbi4yjrR3nAN7ZRen6JE8rCr6O123Oq_3vlQHW0JL/pub?gid=2017324649&single=true&output=csv",
-      suggestForm: "https://docs.google.com/forms/d/e/1FAIpQLSeGAkqRXuv5CWE3ST6TMPGJfkWK5qHpCKZbJ4pWVagMwFFn-Q/viewform?usp=publish-editor"
-    };
-
-    const DEFAULT_LOGO =
-      "data:image/svg+xml;utf8," +
-      encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
-        '<rect width="40" height="40" rx="6" fill="#232734"/>' +
-        '<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#9146FF" font-family="sans-serif" font-size="14" font-weight="bold">M8</text>' +
-        "</svg>"
-      );
-
-    const state = {
-      matches: [],
-      clips: [],
-      streamers: [],
-      pastes: [],
-      selectedStreamer: "Wizer02",
-      selectedStage: "Wildcard",
-      activeTab: "chronicle"
-    };
-
-    function getSafeHttpsUrl(rawUrl) {
-      if (!rawUrl || typeof rawUrl !== "string") return "";
-      const trimmed = rawUrl.trim();
-      return trimmed.startsWith("https://") ? trimmed : "";
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M8 MLBB — Хроника турнира</title>
+  <style>
+    :root {
+      --bg-main: #0f1117;
+      --bg-card: #161922;
+      --bg-elevated: #1e222d;
+      --border-color: #2a2f3d;
+      --twitch: #9146FF;
+      --twitch-hover: #772ce8;
+      --text-main: #efeff1;
+      --text-muted: #adadb8;
+      --green: #00e676;
+      --green-bg: rgba(0, 230, 118, 0.12);
+      --yellow: #ffea00;
+      --yellow-bg: rgba(255, 234, 0, 0.12);
+      --red: #ff3d57;
+      --red-bg: rgba(255, 61, 87, 0.14);
     }
-
-    function extractTwitchClipSlug(rawClip) {
-      if (!rawClip) return "";
-      const val = rawClip.trim();
-      if (!val || val === "код_клипа") return "";
-      if (val.startsWith("https://")) {
-        try {
-          const url = new URL(val);
-          const parts = url.pathname.split("/").filter(Boolean);
-          if (parts.length > 0) {
-            return parts[parts.length - 1];
-          }
-        } catch (e) {
-          return "";
-        }
-      }
-      return val.replace(/[^a-zA-Z0-9_-]/g, "");
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      line-height: 1.45;
+      min-height: 100vh;
     }
-
-    function createTwitchEmbed(rawClip) {
-      const slug = extractTwitchClipSlug(rawClip);
-      if (!slug) return null;
-
-      const parentHost = window.location.hostname || "asey02.github.io";
-      const wrap = document.createElement("div");
-      wrap.className = "twitch-embed-wrap";
-
-      const iframe = document.createElement("iframe");
-      iframe.src =
-        "https://clips.twitch.tv/embed?clip=" +
-        encodeURIComponent(slug) +
-        "&parent=" +
-        encodeURIComponent(parentHost) +
-        "&preload=metadata";
-      iframe.allowFullscreen = true;
-      iframe.loading = "lazy";
-
-      wrap.appendChild(iframe);
-      return wrap;
+    .topbar {
+      background: #13161f;
+      border-bottom: 1px solid var(--border-color);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
     }
-
-    function parseCSV(text) {
-      const rows = [];
-      let row = [];
-      let field = "";
-      let inQuotes = false;
-
-      for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        const nextChar = text[i + 1];
-
-        if (inQuotes) {
-          if (char === '"' && nextChar === '"') {
-            field += '"';
-            i++;
-          } else if (char === '"') {
-            inQuotes = false;
-          } else {
-            field += char;
-          }
-        } else {
-          if (char === '"') {
-            inQuotes = true;
-          } else if (char === ",") {
-            row.push(field.trim());
-            field = "";
-          } else if (char === "\r" && nextChar === "\n") {
-            row.push(field.trim());
-            rows.push(row);
-            row = [];
-            field = "";
-            i++;
-          } else if (char === "\n" || char === "\r") {
-            row.push(field.trim());
-            rows.push(row);
-            row = [];
-            field = "";
-          } else {
-            field += char;
-          }
-        }
-      }
-
-      if (field.length > 0 || row.length > 0) {
-        row.push(field.trim());
-        rows.push(row);
-      }
-
-      if (rows.length < 2) return [];
-      const headers = rows[0];
-      return rows.slice(1).map((r) => {
-        const obj = {};
-        headers.forEach((h, idx) => {
-          obj[h] = r[idx] !== undefined ? r[idx] : "";
-        });
-        return obj;
-      });
+    .topbar-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
     }
-
-    async function fetchSheetData(url) {
-      const safeUrl = getSafeHttpsUrl(url);
-      if (!safeUrl) return [];
-      try {
-        const response = await fetch(safeUrl);
-        if (!response.ok) return [];
-        const text = await response.text();
-        if (text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) {
-          return [];
-        }
-        return parseCSV(text);
-      } catch (err) {
-        return [];
-      }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: var(--twitch);
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 4px 8px;
+      border-radius: 6px;
     }
-
-    function normalizeResultType(res) {
-      const val = (res || "").trim().toLowerCase();
-      if (val === "угадано" || val === "угадал" || val === "win" || val === "+") return "guessed";
-      if (val === "метка" || val === "curse" || val === "промах" || val === "-") return "curse";
-      return "neutral";
+    .brand-title { font-size: 18px; font-weight: 700; }
+    .controls-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .streamer-select-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 8px;
     }
-
-    function filterByStreamer(items) {
-      if (state.selectedStreamer === "ALL") return items;
-      const target = state.selectedStreamer.toLowerCase();
-      return items.filter((item) => (item.Streamer || "").trim().toLowerCase() === target);
+    .streamer-select-wrap label { font-size: 13px; color: var(--text-muted); }
+    select {
+      background: transparent;
+      color: var(--text-main);
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
     }
-
-    function getStreamerChannelUrl(streamerName) {
-      if (!streamerName) return "";
-      const found = state.streamers.find(
-        (s) => (s.Streamer || "").trim().toLowerCase() === streamerName.trim().toLowerCase()
-      );
-      return found ? getSafeHttpsUrl(found.TwitchURL) : "";
+    select option { background: var(--bg-card); color: var(--text-main); }
+    .btn-twitch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--twitch);
+      color: #fff;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s;
     }
-
-    function updateStats() {
-      const draftClips = filterByStreamer(state.clips).filter(
-        (c) => (c.Category || "").trim().toLowerCase() === "драфт"
-      );
-
-      let guessed = 0;
-      let neutral = 0;
-      let curses = 0;
-
-      draftClips.forEach((c) => {
-        const type = normalizeResultType(c.Result);
-        if (type === "guessed") guessed++;
-        else if (type === "curse") curses++;
-        else neutral++;
-      });
-
-      const decided = guessed + curses;
-      const total = guessed + neutral + curses;
-      const cursePower = decided > 0 ? Math.round((curses / decided) * 100) : 0;
-      const winrate = decided > 0 ? Math.round((guessed / decided) * 100) : 0;
-
-      document.getElementById("statCursePower").textContent = cursePower + "%";
-      document.getElementById("statWinrate").textContent = winrate + "%";
-      document.getElementById("statTotalMaps").textContent = String(total);
+    .btn-twitch:hover { background: var(--twitch-hover); }
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      cursor: pointer;
     }
-
-    function renderStreamerSelect() {
-      const select = document.getElementById("streamerSelect");
-      select.textContent = "";
-
-      const names = ["Wizer02"];
-      state.streamers.forEach((s) => {
-        const name = (s.Streamer || "").trim();
-        if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) {
-          names.push(name);
-        }
-      });
-
-      names.forEach((name) => {
-        const opt = document.createElement("option");
-        opt.value = name;
-        opt.textContent = name;
-        select.appendChild(opt);
-      });
-
-      const allOpt = document.createElement("option");
-      allOpt.value = "ALL";
-      allOpt.textContent = "Все стримеры";
-      select.appendChild(allOpt);
-
-      select.value = state.selectedStreamer;
+    .btn-secondary:hover { border-color: var(--twitch); background: #252a38; }
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 13px;
     }
+    .stat-pill { display: flex; align-items: center; gap: 6px; }
+    .stat-label { color: var(--text-muted); }
+    .stat-val-curse { color: var(--red); font-weight: 800; font-size: 14px; }
+    .stat-val-win { color: var(--green); font-weight: 800; font-size: 14px; }
+    .container { max-width: 1360px; margin: 0 auto; padding: 20px; }
+    .main-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-color);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      padding: 9px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn:hover { color: var(--text-main); border-color: #3f4659; }
+    .tab-btn.active { background: var(--twitch); color: #fff; border-color: var(--twitch); }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+    .stage-switcher { display: flex; gap: 8px; margin-bottom: 22px; }
+    .stage-btn {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      padding: 7px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .stage-btn.active { color: #fff; border-color: var(--twitch); box-shadow: inset 0 0 0 1px var(--twitch); }
+    .groups-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 20px;
+      margin-bottom: 32px;
+    }
+    .group-column {
+      background: rgba(22, 25, 34, 0.6);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .round-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .matches-stack { display: flex; flex-direction: column; gap: 12px; }
+    .bracket-wrapper { overflow-x: auto; padding-bottom: 12px; margin-bottom: 24px; }
+    .bracket-grid { display: flex; align-items: stretch; gap: 48px; min-width: max-content; }
+    .bracket-round { display: flex; flex-direction: column; width: 295px; }
+    .bracket-round-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 20px; }
+    .bracket-node { position: relative; display: flex; flex-direction: column; }
+    .bracket-round:not(:last-child) .bracket-node::after {
+      content: ""; position: absolute; right: -24px; top: 50%; width: 24px; height: 2px; background: #3d4457;
+    }
+    .bracket-round:not(:first-child) .bracket-node::before {
+      content: ""; position: absolute; left: -24px; top: 50%; width: 24px; height: 2px; background: #3d4457;
+    }
+    .bracket-round:not(:last-child) .bracket-node:nth-child(odd)::after {
+      height: calc(50% + 12px); border-top: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
+    }
+    .bracket-round:not(:last-child) .bracket-node:nth-child(even)::after {
+      top: auto; bottom: 50%; height: calc(50% + 12px); border-bottom: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
+    }
+    .match-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    .match-card:hover { border-color: var(--twitch); transform: translateY(-1px); }
+    .team-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(42, 47, 61, 0.6);
+    }
+    .team-row:last-of-type { border-bottom: none; }
+    .team-row.winner { background: rgba(145, 70, 255, 0.12); }
+    .team-row.winner .team-name { color: #fff; font-weight: 700; }
+    .team-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .team-logo { width: 22px; height: 22px; border-radius: 4px; object-fit: contain; background: #232734; flex-shrink: 0; }
+    .team-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .team-score { font-size: 14px; font-weight: 700; padding-left: 10px; color: var(--text-muted); }
+    .team-row.winner .team-score { color: var(--twitch); }
+    .match-counters {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: #12141c;
+      border-top: 1px solid var(--border-color);
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .cnt-guessed { color: var(--green); text-align: left; }
+    .cnt-neutral { color: var(--yellow); text-align: center; }
+    .cnt-curse { color: var(--red); text-align: right; }
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+    .content-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 15px; font-weight: 700; }
+    .badge-tag {
+      background: rgba(145, 70, 255, 0.18);
+      color: #c49bff;
+      border: 1px solid rgba(145, 70, 255, 0.4);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .paste-box {
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      color: #dcdce2;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+    .streamer-chip { font-size: 12px; font-weight: 700; color: var(--twitch); }
+    .twitch-embed-wrap {
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+    }
+    .twitch-embed-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      display: none;
+Используйте код с осторожностью.
+align-items: center;
+justify-content: center;
+padding: 16px;
+z-index: 100;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+background: var(--bg-card);
+border: 1px solid var(--border-color);
+border-radius: 12px;
+width: 100%;
+max-width: 780px;
+max-height: 90vh;
+overflow-y: auto;
+padding: 20px;
+}
+.modal-header {
+display: flex;
+align-items: center;
+justify-content: space-between;
+border-bottom: 1px solid var(--border-color);
+padding-bottom: 12px;
+margin-bottom: 16px;
+}
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-close {
+background: var(--bg-elevated);
+border: 1px solid var(--border-color);
+color: var(--text-main);
+width: 32px;
+height: 32px;
+border-radius: 6px;
+font-size: 18px;
+cursor: pointer;
+}
+.map-item { background: var(--bg-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px; margin-bottom: 14px; }
+.map-item-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.status-pill { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 5px; }
+.status-guessed { background: var(--green-bg); color: var(--green); }
+.status-neutral { background: var(--yellow-bg); color: var(--yellow); }
+.status-curse { background: var(--red-bg); color: var(--red); }
+.empty-state {
+text-align: center;
+padding: 40px 20px;
+color: var(--text-muted);
+background: var(--bg-card);
+border: 1px dashed var(--border-color);
+border-radius: 10px;
+}
+@media (max-width: 640px) {
+.topbar-inner { flex-direction: column; align-items: stretch; }
+.stats-bar { justify-content: space-between; }
+}
 
-    function createMatchCard(match) {
-      const card = document.createElement("div");
-      card.className = "match-card";
 
-      const winnerName = (match.Winner || "").trim().toLowerCase();
+M8 MLBB
+Хроника турнира
 
-      const scoreParts = (match.Score || "").split(/[:\-]/);
-      const s1 = scoreParts[0] !== undefined ? scoreParts[0].trim() : "-";
-      const s2 = scoreParts[1] !== undefined ? scoreParts[1].trim() : "-";
 
-      const teams = [
-        { name: match.Team1 || "TBD", logo: match.Logo1, score: s1 || "-" },
-        { name: match.Team2 || "TBD", logo: match.Logo2, score: s2 || "-" }
-      ];
+Стример:
++ Предложить
 
-      teams.forEach((t) => {
-        const row = document.createElement("div");
-        row.className = "team-row";
-        if (winnerName && t.name.trim().toLowerCase() === winnerName) {
-          row.classList.add("winner");
-        }
 
-        const info = document.createElement("div");
-        info.className = "team-info";
+Сила метки:0%
+Винрейт прогнозов:0%
+Всего карт:0
 
-        const img = document.createElement("img");
-        img.className = "team-logo";
-        const safeLogo = getSafeHttpsUrl(t.logo);
-        img.src = safeLogo || DEFAULT_LOGO;
-        img.alt = t.name;
-        img.onerror = () => {
-          img.src = DEFAULT_LOGO;
-        };
 
-        const nameSpan = document.createElement("span");
-        nameSpan.className = "team-name";
-        nameSpan.textContent = t.name;
+Хроника турнира
+Лента клипов
+Пасты и мемы
+Wildcard
+Основной турнир
 
-        info.appendChild(img);
-        info.appendChild(nameSpan);
+Детали встречи
+×
 
-        const scoreSpan = document.createElement("span");
-        scoreSpan.className = "team-score";
-        scoreSpan.textContent = t.score;
 
-        row.appendChild(info);
-        row.appendChild(scoreSpan);
-        card.appendChild(row);
-      });
 
-      const matchClips = filterByStreamer(state.clips).filter(
-        (c) =>
-          (c.MatchID || "").trim() === (match.MatchID || "").trim() &&
-          (c.Category || "").trim().toLowerCase() === "драфт"
-      );
-
-      let cntGuessed = 0;
-      let cntNeutral = 0;
-      let cntCurse = 0;
-
-      matchClips.forEach((c) => {
-        const type = normalizeResultType(c.Result);
-        if (type === "guessed") cntGuessed++;
-        else if (type === "curse") cntCurse++;
-        else cntNeutral++;
-      });
-
-      const counters = document.createElement("div");
-      counters.className = "match-counters";
-
-      const elG = document.createElement("span");
-      elG.className = "cnt-guessed";
-elG.textContent = "Угадано: " + cntGuessed;
-const elN = document.createElement("span");
-elN.className = "cnt-neutral";
-elN.textContent = "Нейтрально: " + cntNeutral;
-const elC = document.createElement("span");
-elC.className = "cnt-curse";
-elC.textContent = "Метки: " + cntCurse;
-counters.appendChild(elG);
-counters.appendChild(elN);
-counters.appendChild(elC);
+const DATA_SOURCES = {
+matches: "google.com",
+clips: "google.com",
+streamers: "google.com",
+pastes: "google.com",
+suggestForm: "google.com"
+};
+const DEFAULT_LOGO = "data:image/svg+xml;utf8," + encodeURIComponent(
+'M8'
+);
+const state = { matches: [], clips: [], streamers: [], pastes: [], selectedStreamer: "Wizer02", selectedStage: "Wildcard", activeTab: "chronicle" };
+function getSafeHttpsUrl(rawUrl) {
+if (!rawUrl || typeof rawUrl !== "string") return "";
+const t = rawUrl.trim();
+return t.startsWith("https://") ? t : "";
+}
+function extractTwitchClipSlug(rawClip) {
+if (!rawClip) return "";
+const val = rawClip.trim();
+if (!val || val === "код_клипа") return "";
+if (val.startsWith("https://")) {
+try {
+const url = new URL(val);
+const parts = url.pathname.split("/").filter(Boolean);
+return parts.length > 0 ? parts[parts.length - 1] : "";
+} catch (e) { return ""; }
+}
+return val.replace(/[^a-zA-Z0-9_-]/g, "");
+}
+function createTwitchEmbed(rawClip) {
+const slug = extractTwitchClipSlug(rawClip);
+if (!slug) return null;
+const parentHost = window.location.hostname || "asey02.github.io";
+const wrap = document.createElement("div");
+wrap.className = "twitch-embed-wrap";
+const iframe = document.createElement("iframe");
+iframe.src = "twitch.tv" + encodeURIComponent(slug) + "&parent=" + encodeURIComponent(parentHost) + "&preload=metadata";
+iframe.allowFullscreen = true;
+iframe.loading = "lazy";
+wrap.appendChild(iframe);
+return wrap;
+}
+function parseCSV(text) {
+const rows = [];
+let row = [], field = "", inQuotes = false;
+for (let i = 0; i < text.length; i++) {
+const c = text[i], n = text[i + 1];
+if (inQuotes) {
+if (c === '"' && n === '"') { field += '"'; i++; }
+else if (c === '"') { inQuotes = false; }
+else { field += c; }
+} else {
+if (c === '"') { inQuotes = true; }
+else if (c === ",") { row.push(field.trim()); field = ""; }
+else if (c === "\r" && n === "\n") { row.push(field.trim()); rows.push(row); row = []; field = ""; i++; }
+else if (c === "\n" || c === "\r") { row.push(field.trim()); rows.push(row); row = []; field = ""; }
+else { field += c; }
+}
+}
+if (field.length > 0 || row.length > 0) { row.push(field.trim()); rows.push(row); }
+if (rows.length < 2) return [];
+const headers = rows[0];
+return rows.slice(1).map((r) => {
+const obj = {};
+headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ""; });
+return obj;
+});
+}
+async function fetchSheetData(url) {
+const safeUrl = getSafeHttpsUrl(url);
+if (!safeUrl) return [];
+try {
+const res = await fetch(safeUrl);
+if (!res.ok) return [];
+const text = await res.text();
+if (text.trim().startsWith("<!DOCTYPE") || text.trim().startsWith("<html")) return [];
+return parseCSV(text);
+} catch (e) { return []; }
+}
+function normalizeResultType(res) {
+const val = (res || "").trim().toLowerCase();
+if (val === "угадано" || val === "угадал" || val === "win" || val === "+") return "guessed";
+if (val === "метка" || val === "curse" || val === "промах" || val === "-") return "curse";
+return "neutral";
+}
+function filterByStreamer(items) {
+if (state.selectedStreamer === "ALL") return items;
+const target = state.selectedStreamer.toLowerCase();
+return items.filter((item) => (item.Streamer || "").trim().toLowerCase() === target);
+}
+function getStreamerChannelUrl(streamerName) {
+if (!streamerName) return "";
+const found = state.streamers.find((s) => (s.Streamer || "").trim().toLowerCase() === streamerName.trim().toLowerCase());
+return found ? getSafeHttpsUrl(found.TwitchURL) : "";
+}
+function updateStats() {
+const draftClips = filterByStreamer(state.clips).filter((c) => (c.Category || "").trim().toLowerCase() === "драфт");
+let guessed = 0, neutral = 0, curses = 0;
+draftClips.forEach((c) => {
+const type = normalizeResultType(c.Result);
+if (type === "guessed") guessed++;
+else if (type === "curse") curses++;
+else neutral++;
+});
+const decided = guessed + curses;
+const total = guessed + neutral + curses;
+document.getElementById("statCursePower").textContent = (decided > 0 ? Math.round((curses / decided) * 100) : 0) + "%";
+document.getElementById("statWinrate").textContent = (decided > 0 ? Math.round((guessed / decided) * 100) : 0) + "%";
+document.getElementById("statTotalMaps").textContent = String(total);
+}
+function renderStreamerSelect() {
+const select = document.getElementById("streamerSelect");
+select.textContent = "";
+const names = ["Wizer02"];
+state.streamers.forEach((s) => {
+const name = (s.Streamer || "").trim();
+if (name && !names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
+});
+names.forEach((name) => {
+const opt = document.createElement("option");
+opt.value = name;
+opt.textContent = name;
+select.appendChild(opt);
+});
+const allOpt = document.createElement("option");
+allOpt.value = "ALL";
+allOpt.textContent = "Все стримеры";
+select.appendChild(allOpt);
+select.value = state.selectedStreamer;
+}
+function createMatchCard(match) {
+const card = document.createElement("div");
+card.className = "match-card";
+const winnerName = (match.Winner || "").trim().toLowerCase();
+const scoreParts = (match.Score || "").split(/[:-]/);
+const teams = [
+{ name: match.Team1 || "TBD", logo: match.Logo1, score: (scoreParts[0] || "-").trim() || "-" },
+{ name: match.Team2 || "TBD", logo: match.Logo2, score: (scoreParts[1] || "-").trim() || "-" }
+];
+teams.forEach((t) => {
+const row = document.createElement("div");
+row.className = "team-row";
+if (winnerName && t.name.trim().toLowerCase() === winnerName) row.classList.add("winner");
+const info = document.createElement("div");
+info.className = "team-info";
+const img = document.createElement("img");
+img.className = "team-logo";
+img.src = getSafeHttpsUrl(t.logo) || DEFAULT_LOGO;
+img.alt = t.name;
+img.onerror = () => { img.src = DEFAULT_LOGO; };
+const nameSpan = document.createElement("span");
+nameSpan.className = "team-name";
+nameSpan.textContent = t.name;
+info.appendChild(img);
+info.appendChild(nameSpan);
+const scoreSpan = document.createElement("span");
+scoreSpan.className = "team-score";
+scoreSpan.textContent = t.score;
+row.appendChild(info);
+row.appendChild(scoreSpan);
+card.appendChild(row);
+});
+const matchClips = filterByStreamer(state.clips).filter(
+(c) => (c.MatchID || "").trim() === (match.MatchID || "").trim() && (c.Category || "").trim().toLowerCase() === "драфт"
+);
+let cntG = 0, cntN = 0, cntC = 0;
+matchClips.forEach((c) => {
+const type = normalizeResultType(c.Result);
+if (type === "guessed") cntG++;
+else if (type === "curse") cntC++;
+else cntN++;
+});
+const counters = document.createElement("div");
+counters.className = "match-counters";
+const elG = document.createElement("span"); elG.className = "cnt-guessed"; elG.textContent = "Угадано: " + cntG;
+const elN = document.createElement("span"); elN.className = "cnt-neutral"; elN.textContent = "Нейтрально: " + cntN;
+const elC = document.createElement("span"); elC.className = "cnt-curse"; elC.textContent = "Метки: " + cntC;
+counters.appendChild(elG); counters.appendChild(elN); counters.appendChild(elC);
 card.appendChild(counters);
 card.addEventListener("click", () => openMatchModal(match));
 return card;
@@ -310,9 +548,7 @@ return card;
 function renderChronicle() {
 const container = document.getElementById("chronicleContainer");
 container.textContent = "";
-const stageMatches = state.matches.filter(
-(m) => (m.Stage || "").trim().toLowerCase() === state.selectedStage.toLowerCase()
-);
+const stageMatches = state.matches.filter((m) => (m.Stage || "").trim().toLowerCase() === state.selectedStage.toLowerCase());
 if (stageMatches.length === 0) {
 const empty = document.createElement("div");
 empty.className = "empty-state";
@@ -324,8 +560,7 @@ const groupBuckets = new Map();
 const playoffBuckets = new Map();
 stageMatches.forEach((m) => {
 const roundRaw = (m.Round || "Матчи").trim();
-const isGroup = /группа|group/i.test(roundRaw);
-const targetMap = isGroup ? groupBuckets : playoffBuckets;
+const targetMap = /группа|group/i.test(roundRaw) ? groupBuckets : playoffBuckets;
 if (!targetMap.has(roundRaw)) targetMap.set(roundRaw, []);
 targetMap.get(roundRaw).push(m);
 });
@@ -341,39 +576,29 @@ title.textContent = roundName;
 const stack = document.createElement("div");
 stack.className = "matches-stack";
 matches.forEach((m) => stack.appendChild(createMatchCard(m)));
-col.appendChild(title);
-col.appendChild(stack);
+col.appendChild(title); col.appendChild(stack);
 groupsGrid.appendChild(col);
 });
 container.appendChild(groupsGrid);
 }
 if (playoffBuckets.size > 0) {
 const sortedRounds = Array.from(playoffBuckets.keys()).sort((a, b) => {
-const na = parseInt(a, 10);
-const nb = parseInt(b, 10);
-if (!isNaN(na) && !isNaN(nb)) return na - nb;
-return a.localeCompare(b, "ru");
+const na = parseInt(a, 10), nb = parseInt(b, 10);
+return (!isNaN(na) && !isNaN(nb)) ? na - nb : a.localeCompare(b, "ru");
 });
-const wrapper = document.createElement("div");
-wrapper.className = "bracket-wrapper";
-const grid = document.createElement("div");
-grid.className = "bracket-grid";
+const wrapper = document.createElement("div"); wrapper.className = "bracket-wrapper";
+const grid = document.createElement("div"); grid.className = "bracket-grid";
 sortedRounds.forEach((roundKey) => {
-const roundCol = document.createElement("div");
-roundCol.className = "bracket-round";
-const title = document.createElement("div");
-title.className = "round-title";
+const roundCol = document.createElement("div"); roundCol.className = "bracket-round";
+const title = document.createElement("div"); title.className = "round-title";
 title.textContent = /^\d+$/.test(roundKey) ? "Раунд " + roundKey : roundKey;
-const matchesBox = document.createElement("div");
-matchesBox.className = "bracket-round-matches";
+const matchesBox = document.createElement("div"); matchesBox.className = "bracket-round-matches";
 playoffBuckets.get(roundKey).forEach((m) => {
-const node = document.createElement("div");
-node.className = "bracket-node";
+const node = document.createElement("div"); node.className = "bracket-node";
 node.appendChild(createMatchCard(m));
 matchesBox.appendChild(node);
 });
-roundCol.appendChild(title);
-roundCol.appendChild(matchesBox);
+roundCol.appendChild(title); roundCol.appendChild(matchesBox);
 grid.appendChild(roundCol);
 });
 wrapper.appendChild(grid);
@@ -384,13 +609,10 @@ function openMatchModal(match) {
 const modal = document.getElementById("matchModal");
 const title = document.getElementById("modalMatchTitle");
 const body = document.getElementById("modalMatchBody");
-title.textContent =
-(match.Team1 || "TBD") + " vs " + (match.Team2 || "TBD") + " (" + (match.Score || "0 : 0") + ")";
+title.textContent = (match.Team1 || "TBD") + " vs " + (match.Team2 || "TBD") + " (" + (match.Score || "0 : 0") + ")";
 body.textContent = "";
 const draftRecords = filterByStreamer(state.clips).filter(
-(c) =>
-(c.MatchID || "").trim() === (match.MatchID || "").trim() &&
-(c.Category || "").trim().toLowerCase() === "драфт"
+(c) => (c.MatchID || "").trim() === (match.MatchID || "").trim() && (c.Category || "").trim().toLowerCase() === "драфт"
 );
 if (draftRecords.length === 0) {
 const empty = document.createElement("div");
@@ -399,50 +621,33 @@ empty.textContent = "Для выбранного стримера пока не�
 body.appendChild(empty);
 } else {
 draftRecords.forEach((rec) => {
-const item = document.createElement("div");
-item.className = "map-item";
-const top = document.createElement("div");
-top.className = "map-item-top";
+const item = document.createElement("div"); item.className = "map-item";
+const top = document.createElement("div"); top.className = "map-item-top";
 const info = document.createElement("div");
-const strongMap = document.createElement("strong");
-strongMap.textContent = (rec.Map ? rec.Map : "Карта") + " • ";
-const spanPick = document.createElement("span");
-spanPick.textContent =
-"Стример (" + (rec.Streamer || "—") + ") ставил на: " + (rec.Pick || "не указано");
-info.appendChild(strongMap);
-info.appendChild(spanPick);
+const strongMap = document.createElement("strong"); strongMap.textContent = (rec.Map || "Карта") + " • ";
+const spanPick = document.createElement("span"); spanPick.textContent = "Стример (" + (rec.Streamer || "—") + ") ставил на: " + (rec.Pick || "не указано");
+info.appendChild(strongMap); info.appendChild(spanPick);
 const type = normalizeResultType(rec.Result);
 const badge = document.createElement("span");
 badge.className = "status-pill status-" + type;
-badge.textContent =
-type === "guessed" ? "Угадано" : type === "curse" ? "Метка" : "Нейтрально";
-top.appendChild(info);
-top.appendChild(badge);
+badge.textContent = type === "guessed" ? "Угадано" : type === "curse" ? "Метка" : "Нейтрально";
+top.appendChild(info); top.appendChild(badge);
 item.appendChild(top);
 if (rec.Title) {
 const subTitle = document.createElement("div");
-subTitle.style.fontSize = "13px";
-subTitle.style.color = "var(--text-muted)";
-subTitle.style.marginBottom = "10px";
+subTitle.style.fontSize = "13px"; subTitle.style.color = "var(--text-muted)"; subTitle.style.marginBottom = "10px";
 subTitle.textContent = rec.Title;
 item.appendChild(subTitle);
 }
 const embed = createTwitchEmbed(rec.ClipID);
-if (embed) {
-item.appendChild(embed);
-}
+if (embed) item.appendChild(embed);
 const safeChannel = getSafeHttpsUrl(rec.ChannelURL) || getStreamerChannelUrl(rec.Streamer);
 if (safeChannel) {
-const btnWrap = document.createElement("div");
-btnWrap.style.marginTop = "10px";
+const btnWrap = document.createElement("div"); btnWrap.style.marginTop = "10px";
 const link = document.createElement("a");
-link.className = "btn-secondary";
-link.href = safeChannel;
-link.target = "_blank";
-link.rel = "noopener noreferrer";
+link.className = "btn-secondary"; link.href = safeChannel; link.target = "_blank"; link.rel = "noopener noreferrer";
 link.textContent = "Перейти на Twitch-канал для подтверждения ↗";
-btnWrap.appendChild(link);
-item.appendChild(btnWrap);
+btnWrap.appendChild(link); item.appendChild(btnWrap);
 }
 body.appendChild(item);
 });
@@ -452,45 +657,29 @@ modal.classList.add("open");
 function renderClipsTab() {
 const container = document.getElementById("clipsContainer");
 container.textContent = "";
-const memeClips = filterByStreamer(state.clips).filter(
-(c) => (c.Category || "").trim().toLowerCase() === "мем"
-);
+const memeClips = filterByStreamer(state.clips).filter((c) => (c.Category || "").trim().toLowerCase() === "мем");
 if (memeClips.length === 0) {
 container.className = "";
-const empty = document.createElement("div");
-empty.className = "empty-state";
+const empty = document.createElement("div"); empty.className = "empty-state";
 empty.textContent = "Мем-клипы для выбранного стримера пока не добавлены.";
 container.appendChild(empty);
 return;
 }
 container.className = "cards-grid";
 memeClips.forEach((clip) => {
-const card = document.createElement("div");
-card.className = "content-card";
-const header = document.createElement("div");
-header.className = "card-header";
-const title = document.createElement("div");
-title.className = "card-title";
-title.textContent = clip.Title || "Клип с турнира";
-header.appendChild(title);
-card.appendChild(header);
+const card = document.createElement("div"); card.className = "content-card";
+const header = document.createElement("div"); header.className = "card-header";
+const title = document.createElement("div"); title.className = "card-title"; title.textContent = clip.Title || "Клип с турнира";
+header.appendChild(title); card.appendChild(header);
 const embed = createTwitchEmbed(clip.ClipID);
-if (embed) {
-card.appendChild(embed);
-}
-const footer = document.createElement("div");
-footer.className = "card-footer";
-const streamer = document.createElement("span");
-streamer.className = "streamer-chip";
-streamer.textContent = "@" + (clip.Streamer || "streamer");
+if (embed) card.appendChild(embed);
+const footer = document.createElement("div"); footer.className = "card-footer";
+const streamer = document.createElement("span"); streamer.className = "streamer-chip"; streamer.textContent = "@" + (clip.Streamer || "streamer");
 footer.appendChild(streamer);
 const safeChannel = getSafeHttpsUrl(clip.ChannelURL) || getStreamerChannelUrl(clip.Streamer);
 if (safeChannel) {
 const link = document.createElement("a");
-link.className = "btn-secondary";
-link.href = safeChannel;
-link.target = "_blank";
-link.rel = "noopener noreferrer";
+link.className = "btn-secondary"; link.href = safeChannel; link.target = "_blank"; link.rel = "noopener noreferrer";
 link.textContent = "Канал Twitch ↗";
 footer.appendChild(link);
 }
@@ -504,56 +693,34 @@ container.textContent = "";
 const filteredPastes = filterByStreamer(state.pastes);
 if (filteredPastes.length === 0) {
 container.className = "";
-const empty = document.createElement("div");
-empty.className = "empty-state";
+const empty = document.createElement("div"); empty.className = "empty-state";
 empty.textContent = "Пасты для выбранного стримера пока не добавлены.";
 container.appendChild(empty);
 return;
 }
 container.className = "cards-grid";
 filteredPastes.forEach((paste) => {
-const card = document.createElement("div");
-card.className = "content-card";
-const header = document.createElement("div");
-header.className = "card-header";
-const streamer = document.createElement("span");
-streamer.className = "streamer-chip";
-streamer.textContent = "@" + (paste.Streamer || "chat");
-const tag = document.createElement("span");
-tag.className = "badge-tag";
-tag.textContent = paste.Tag || "Паста";
-header.appendChild(streamer);
-header.appendChild(tag);
-card.appendChild(header);
-const textBox = document.createElement("div");
-textBox.className = "paste-box";
-textBox.textContent = paste.Text || "";
+const card = document.createElement("div"); card.className = "content-card";
+const header = document.createElement("div"); header.className = "card-header";
+const streamer = document.createElement("span"); streamer.className = "streamer-chip"; streamer.textContent = "@" + (paste.Streamer || "chat");
+const tag = document.createElement("span"); tag.className = "badge-tag"; tag.textContent = paste.Tag || "Паста";
+header.appendChild(streamer); header.appendChild(tag); card.appendChild(header);
+const textBox = document.createElement("div"); textBox.className = "paste-box"; textBox.textContent = paste.Text || "";
 card.appendChild(textBox);
-const footer = document.createElement("div");
-footer.className = "card-footer";
-const copyBtn = document.createElement("button");
-copyBtn.className = "btn-secondary";
-copyBtn.textContent = "Скопировать пасту";
+const footer = document.createElement("div"); footer.className = "card-footer";
+const copyBtn = document.createElement("button"); copyBtn.className = "btn-secondary"; copyBtn.textContent = "Скопировать пасту";
 copyBtn.addEventListener("click", async () => {
 try {
 await navigator.clipboard.writeText(paste.Text || "");
-const oldText = copyBtn.textContent;
 copyBtn.textContent = "Скопировано!";
-setTimeout(() => {
-copyBtn.textContent = oldText;
-}, 1500);
-} catch (e) {
-copyBtn.textContent = "Ошибка копирования";
-}
+setTimeout(() => { copyBtn.textContent = "Скопировать пасту"; }, 1500);
+} catch (e) { copyBtn.textContent = "Ошибка копирования"; }
 });
 footer.appendChild(copyBtn);
 const safeProof = getSafeHttpsUrl(paste.ProofURL);
 if (safeProof) {
 const proofBtn = document.createElement("a");
-proofBtn.className = "btn-twitch";
-proofBtn.href = safeProof;
-proofBtn.target = "_blank";
-proofBtn.rel = "noopener noreferrer";
+proofBtn.className = "btn-twitch"; proofBtn.href = safeProof; proofBtn.target = "_blank"; proofBtn.rel = "noopener noreferrer";
 proofBtn.textContent = "Подтверждение ↗";
 footer.appendChild(proofBtn);
 }
@@ -568,11 +735,8 @@ renderClipsTab();
 renderPastesTab();
 }
 async function init() {
-const suggestBtn = document.getElementById("suggestBtn");
 const safeFormUrl = getSafeHttpsUrl(DATA_SOURCES.suggestForm);
-if (safeFormUrl) {
-suggestBtn.href = safeFormUrl;
-}
+if (safeFormUrl) document.getElementById("suggestBtn").href = safeFormUrl;
 document.getElementById("streamerSelect").addEventListener("change", (e) => {
 state.selectedStreamer = e.target.value;
 renderAll();
@@ -595,12 +759,8 @@ renderChronicle();
 });
 });
 const modal = document.getElementById("matchModal");
-document.getElementById("modalCloseBtn").addEventListener("click", () => {
-modal.classList.remove("open");
-});
-modal.addEventListener("click", (e) => {
-if (e.target === modal) modal.classList.remove("open");
-});
+document.getElementById("modalCloseBtn").addEventListener("click", () => modal.classList.remove("open"));
+modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
 renderStreamerSelect();
 renderAll();
 const [matches, clips, streamers, pastes] = await Promise.all([
