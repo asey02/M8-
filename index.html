@@ -853,7 +853,7 @@
       modal.classList.add("open");
     }
 
-    function renderClipsTab() {
+     function renderClipsTab() {
       const container = document.getElementById("clipsContainer");
       container.textContent = "";
       const memeClips = filterByStreamer(state.clips).filter(
@@ -864,20 +864,23 @@
         container.className = "";
         const empty = document.createElement("div");
         empty.className = "empty-state";
-        empty.textContent = "Мем-клипы для выбранного стримера пока не добавлены.";
+        empty.textContent = "Клипы для выбранного стримера пока не добавлены.";
         container.appendChild(empty);
         return;
       }
 
-      container.className = "cards-grid";
-      memeClips.forEach((clip) => {
+      container.className = "clips-center-list";
+      memeClips.forEach((clip, idx) => {
         const card = document.createElement("div");
         card.className = "content-card";
+
         const header = document.createElement("div");
         header.className = "card-header";
+
         const title = document.createElement("div");
         title.className = "card-title";
-        title.textContent = clip.Title || "Клип с турнира";
+        title.textContent = "#" + (idx + 1) + " • " + (clip.Title || "Клип с турнира");
+
         header.appendChild(title);
         card.appendChild(header);
 
@@ -886,6 +889,7 @@
 
         const footer = document.createElement("div");
         footer.className = "card-footer";
+
         const streamer = document.createElement("span");
         streamer.className = "streamer-chip";
         streamer.textContent = "@" + (clip.Streamer || "streamer");
@@ -901,6 +905,7 @@
           link.textContent = "Канал Twitch ↗";
           footer.appendChild(link);
         }
+
         card.appendChild(footer);
         container.appendChild(card);
       });
