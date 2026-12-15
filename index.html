@@ -232,18 +232,25 @@
     .cnt-guessed { color: var(--green); text-align: left; }
     .cnt-neutral { color: var(--yellow); text-align: center; }
     .cnt-curse { color: var(--red); text-align: right; }
+    .cards-grid  .clips-center-list {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
     .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
     .content-card {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 15px;
+      padding: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
-    .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-    .card-title { font-size: 15px; font-weight: 700; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .card-title { font-size: 16px; font-weight: 700; }
     .badge-tag {
       background: rgba(145, 70, 255, 0.18);
       color: #c49bff;
@@ -265,7 +272,7 @@
       word-break: break-word;
     }
     .card-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
-    .streamer-chip { font-size: 12px; font-weight: 700; color: var(--twitch); }
+    .streamer-chip { font-size: 13px; font-weight: 700; color: var(--twitch); }
     .twitch-embed-wrap {
       position: relative;
       width: 100%;
