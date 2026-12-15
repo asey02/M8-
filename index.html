@@ -232,58 +232,62 @@
     .cnt-guessed { color: var(--green); text-align: left; }
     .cnt-neutral { color: var(--yellow); text-align: center; }
     .cnt-curse { color: var(--red); text-align: right; }
-       .clips-archive-list {
-      max-width: 760px;
+      
+    .clips-slim-list {
+      max-width: 680px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
-    .clip-row-card {
+    .clip-slim-row {
       background: var(--bg-card);
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 12px 16px;
+      border-radius: 8px;
+      padding: 10px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-main);
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
     }
-    .clip-row-card:hover {
+    .clip-slim-row:hover {
       border-color: var(--twitch);
-      background: #1a1e29;
+      background: #1c202c;
+      transform: translateX(3px);
     }
-    .clip-row-left {
+    .clip-slim-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       min-width: 0;
       flex: 1;
     }
-    .clip-num-badge {
-      background: rgba(145, 70, 255, 0.14);
-      border: 1px solid rgba(145, 70, 255, 0.35);
+    .clip-slim-num {
+      background: rgba(145, 70, 255, 0.16);
       color: #c49bff;
       font-weight: 800;
-      font-size: 13px;
-      min-width: 36px;
-      height: 36px;
-      border-radius: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 5px;
       flex-shrink: 0;
     }
-    .clip-row-info { min-width: 0; flex: 1; }
-    .clip-row-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--text-main);
+    .clip-slim-title {
+      font-size: 14px;
+      font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .clip-row-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .clip-slim-action {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--twitch);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
 
     .cards-grid  .clips-center-list {
       max-width: 720px;
@@ -906,7 +910,7 @@
       modal.classList.add("open");
     }
 
-         function renderClipsTab() {
+        function renderClipsTab() {
       const container = document.getElementById("clipsContainer");
       container.textContent = "";
 
@@ -923,35 +927,8 @@
         return;
       }
 
-      container.className = "clips-archive-list";
+      container.className = "clips-slim-list";
       memeClips.forEach((clip, idx) => {
-        const card = document.createElement("div");
-        card.className = "clip-row-card";
-
-        const left = document.createElement("div");
-        left.className = "clip-row-left";
-
-        const badge = document.createElement("div");
-        badge.className = "clip-num-badge";
-        badge.textContent = "#" + (idx + 1);
-
-        const info = document.createElement("div");
-        info.className = "clip-row-info";
-
-        const title = document.createElement("div");
-        title.className = "clip-row-title";
-        title.textContent = clip.Title || "Момент турнира";
-
-        const sub = document.createElement("div");
-        sub.className = "clip-row-sub";
-        sub.textContent = "@" + (clip.Streamer || "Wizer02") + (clip.Map ? " • " + clip.Map : "");
-
-        info.appendChild(title);
-        info.appendChild(sub);
-        left.appendChild(badge);
-        left.appendChild(info);
-        card.appendChild(left);
-
         const rawUrl = (clip.ClipID || "").trim();
         const directUrl = rawUrl.startsWith("https://")
           ? rawUrl
@@ -959,20 +936,39 @@
           ? "https://twitch.tv" + encodeURIComponent(rawUrl)
           : "";
 
+        const row = document.createElement(directUrl ? "a" : "div");
+        row.className = "clip-slim-row";
         if (directUrl) {
-          const watchBtn = document.createElement("a");
-          watchBtn.className = "btn-twitch";
-          watchBtn.href = directUrl;
-          watchBtn.target = "_blank";
-          watchBtn.rel = "noopener noreferrer";
-          watchBtn.textContent = "Посмотреть ↗";
-          card.appendChild(watchBtn);
+          row.href = directUrl;
+          row.target = "_blank";
+          row.rel = "noopener noreferrer";
         }
 
-        container.appendChild(card);
+        const left = document.createElement("div");
+        left.className = "clip-slim-left";
+
+        const num = document.createElement("span");
+        num.className = "clip-slim-num";
+        num.textContent = "#" + (idx + 1);
+
+        const title = document.createElement("span");
+        title.className = "clip-slim-title";
+        title.textContent = clip.Title || "Момент турнира";
+
+        left.appendChild(num);
+        left.appendChild(title);
+        row.appendChild(left);
+
+        if (directUrl) {
+          const action = document.createElement("span");
+          action.className = "clip-slim-action";
+          action.textContent = "Смотреть ↗";
+          row.appendChild(action);
+        }
+
+        container.appendChild(row);
       });
     }
-
     function renderPastesTab() {
       const container = document.getElementById("pastesContainer");
       container.textContent = "";
