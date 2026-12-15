@@ -232,6 +232,59 @@
     .cnt-guessed { color: var(--green); text-align: left; }
     .cnt-neutral { color: var(--yellow); text-align: center; }
     .cnt-curse { color: var(--red); text-align: right; }
+       .clips-archive-list {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .clip-row-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .clip-row-card:hover {
+      border-color: var(--twitch);
+      background: #1a1e29;
+    }
+    .clip-row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+    .clip-num-badge {
+      background: rgba(145, 70, 255, 0.14);
+      border: 1px solid rgba(145, 70, 255, 0.35);
+      color: #c49bff;
+      font-weight: 800;
+      font-size: 13px;
+      min-width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .clip-row-info { min-width: 0; flex: 1; }
+    .clip-row-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .clip-row-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
     .cards-grid  .clips-center-list {
       max-width: 720px;
       margin: 0 auto;
@@ -853,9 +906,10 @@
       modal.classList.add("open");
     }
 
-     function renderClipsTab() {
+         function renderClipsTab() {
       const container = document.getElementById("clipsContainer");
       container.textContent = "";
+
       const memeClips = filterByStreamer(state.clips).filter(
         (c) => (c.Category || "").trim().toLowerCase() === "мем"
       );
@@ -864,49 +918,57 @@
         container.className = "";
         const empty = document.createElement("div");
         empty.className = "empty-state";
-        empty.textContent = "Клипы для выбранного стримера пока не добавлены.";
+        empty.textContent = "Клипы в архив пока не добавлены.";
         container.appendChild(empty);
         return;
       }
 
-      container.className = "clips-center-list";
+      container.className = "clips-archive-list";
       memeClips.forEach((clip, idx) => {
         const card = document.createElement("div");
-        card.className = "content-card";
+        card.className = "clip-row-card";
 
-        const header = document.createElement("div");
-        header.className = "card-header";
+        const left = document.createElement("div");
+        left.className = "clip-row-left";
+
+        const badge = document.createElement("div");
+        badge.className = "clip-num-badge";
+        badge.textContent = "#" + (idx + 1);
+
+        const info = document.createElement("div");
+        info.className = "clip-row-info";
 
         const title = document.createElement("div");
-        title.className = "card-title";
-        title.textContent = "#" + (idx + 1) + " • " + (clip.Title || "Клип с турнира");
+        title.className = "clip-row-title";
+        title.textContent = clip.Title || "Момент турнира";
 
-        header.appendChild(title);
-        card.appendChild(header);
+        const sub = document.createElement("div");
+        sub.className = "clip-row-sub";
+        sub.textContent = "@" + (clip.Streamer || "Wizer02") + (clip.Map ? " • " + clip.Map : "");
 
-        const embed = createTwitchEmbed(clip.ClipID);
-        if (embed) card.appendChild(embed);
+        info.appendChild(title);
+        info.appendChild(sub);
+        left.appendChild(badge);
+        left.appendChild(info);
+        card.appendChild(left);
 
-        const footer = document.createElement("div");
-        footer.className = "card-footer";
+        const rawUrl = (clip.ClipID || "").trim();
+        const directUrl = rawUrl.startsWith("https://")
+          ? rawUrl
+          : rawUrl
+          ? "https://twitch.tv" + encodeURIComponent(rawUrl)
+          : "";
 
-        const streamer = document.createElement("span");
-        streamer.className = "streamer-chip";
-        streamer.textContent = "@" + (clip.Streamer || "streamer");
-        footer.appendChild(streamer);
-
-        const safeChannel = getSafeHttpsUrl(clip.ChannelURL) || getStreamerChannelUrl(clip.Streamer);
-        if (safeChannel) {
-          const link = document.createElement("a");
-          link.className = "btn-secondary";
-          link.href = safeChannel;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = "Канал Twitch ↗";
-          footer.appendChild(link);
+        if (directUrl) {
+          const watchBtn = document.createElement("a");
+          watchBtn.className = "btn-twitch";
+          watchBtn.href = directUrl;
+          watchBtn.target = "_blank";
+          watchBtn.rel = "noopener noreferrer";
+          watchBtn.textContent = "Посмотреть ↗";
+          card.appendChild(watchBtn);
         }
 
-        card.appendChild(footer);
         container.appendChild(card);
       });
     }
