@@ -145,6 +145,70 @@
     .tab-btn.active { background: var(--twitch); color: #fff; border-color: var(--twitch); }
     .tab-section { display: none; }
     .tab-section.active { display: block; }
+    .visual-timeline-wrap {
+      overflow-x: auto;
+      padding: 6px 2px 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .visual-timeline-track {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 18px;
+      min-width: 100%;
+    }
+    .tl-stage-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tl-stage-bracket {
+      position: relative;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #d6b8ff;
+      background: rgba(145, 70, 255, 0.14);
+      border: 1px solid rgba(145, 70, 255, 0.45);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      padding: 5px 12px 4px;
+      letter-spacing: 0.3px;
+    }
+    .tl-stage-bracket::before,
+    .tl-stage-bracket::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      width: 1px;
+      height: 5px;
+      background: rgba(145, 70, 255, 0.45);
+    }
+    .tl-stage-bracket::before { left: -1px; }
+    .tl-stage-bracket::after { right: -1px; }
+    .tl-days-row { display: flex; gap: 8px; }
+    .tl-day-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-width: 118px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tl-day-box:hover {
+      border-color: var(--twitch);
+      background: #1b1f2c;
+    }
+    .tl-day-box.active {
+      background: var(--twitch);
+      border-color: var(--twitch);
+      color: #fff;
+    }
+    .tl-day-name { font-size: 13px; font-weight: 800; }
+    .tl-day-date { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .tl-day-box.active .tl-day-date { color: rgba(255, 255, 255, 0.88); }
     .stage-switcher { display: flex; gap: 8px; margin-bottom: 22px; }
     .stage-btn {
       background: var(--bg-elevated);
@@ -442,6 +506,7 @@
     </nav>
 
     <section id="tab-chronicle" class="tab-section active">
+        <div id="visualTimelineContainer" class="visual-timeline-wrap"></div>
       <div class="stage-switcher">
         <button class="stage-btn active" type="button" data-stage="Wildcard">Wildcard</button>
         <button class="stage-btn" type="button" data-stage="Main">Основной турнир</button>
@@ -493,6 +558,7 @@
       pastes: [],
       selectedStreamer: "Wizer02",
       selectedStage: "Wildcard",
+      selectedDate: "ALL",
       activeTab: "chronicle"
     };
 
@@ -755,13 +821,102 @@
       return card;
     }
 
+   function renderVisualTimeline() {
+      const container = document.getElementById("visualTimelineContainer");
+      if (!container) return;
+      container.textContent = "";
+      if (state.matches.length === 0) return;
+
+      const stagesMap = new Map();
+      state.matches.forEach((m) => {
+        const stg = (m.Stage || "Турнир").trim();
+        const rawDate = (m.Date || "").trim();
+        if (!stagesMap.has(stg)) stagesMap.set(stg, new Map());
+        const daysMap = stagesMap.get(stg);
+        const dayKey = rawDate || "Все игры";
+        if (!daysMap.has(dayKey)) daysMap.set(dayKey, []);
+        daysMap.get(dayKey).push(m);
+      });
+
+      const track = document.createElement("div");
+      track.className = "visual-timeline-track";
+
+      stagesMap.forEach((daysMap, stageName) => {
+        const group = document.createElement("div");
+        group.className = "tl-stage-group";
+
+        const dayKeys = Array.from(daysMap.keys());
+        const firstDate = dayKeys[0].includes("-") ? dayKeys[0].split("-")[1].trim() : dayKeys[0];
+        const lastDate = dayKeys[dayKeys.length - 1].includes("-")
+          ? dayKeys[dayKeys.length - 1].split("-")[1].trim()
+          : dayKeys[dayKeys.length - 1];
+
+        const stageTitle = stageName === "Main" ? "Основной турнир" : stageName;
+        const rangeText = firstDate === lastDate ? firstDate : firstDate + " — " + lastDate;
+
+        const bracket = document.createElement("div");
+        bracket.className = "tl-stage-bracket";
+        bracket.textContent = stageTitle + " (" + rangeText + ")";
+        group.appendChild(bracket);
+
+        const daysRow = document.createElement("div");
+        daysRow.className = "tl-days-row";
+
+        dayKeys.forEach((dKey, idx) => {
+          const box = document.createElement("div");
+          const isSelected =
+            state.selectedStage.toLowerCase() === stageName.toLowerCase() &&
+            state.selectedDate === dKey;
+          box.className = "tl-day-box" + (isSelected ? " active" : "");
+
+          const parts = dKey.split("-");
+          const topLabel = document.createElement("div");
+          topLabel.className = "tl-day-name";
+          topLabel.textContent = parts.length > 1 ? parts[0].trim() : "День " + (idx + 1);
+
+          const botLabel = document.createElement("div");
+          botLabel.className = "tl-day-date";
+          botLabel.textContent = parts.length > 1 ? parts[1].trim() : dKey;
+
+          box.appendChild(topLabel);
+          box.appendChild(botLabel);
+
+          box.addEventListener("click", () => {
+            if (isSelected) {
+              state.selectedDate = "ALL";
+            } else {
+              state.selectedStage = stageName;
+              state.selectedDate = dKey;
+            }
+            document.querySelectorAll(".stage-btn").forEach((b) => {
+              b.classList.toggle(
+                "active",
+                b.dataset.stage.toLowerCase() === state.selectedStage.toLowerCase()
+              );
+            });
+            renderChronicle();
+          });
+
+          daysRow.appendChild(box);
+        });
+
+        group.appendChild(daysRow);
+        track.appendChild(group);
+      });
+
+      container.appendChild(track);
+    }
+
     function renderChronicle() {
+      renderVisualTimeline();
       const container = document.getElementById("chronicleContainer");
       container.textContent = "";
-      const stageMatches = state.matches.filter(
-        (m) => (m.Stage || "").trim().toLowerCase() === state.selectedStage.toLowerCase()
-      );
-
+      const stageMatches = state.matches.filter((m) => {
+        const matchStage = (m.Stage || "").trim().toLowerCase() === state.selectedStage.toLowerCase();
+        if (!matchStage) return false;
+        if (state.selectedDate === "ALL") return true;
+        return ((m.Date || "").trim() || "Все игры") === state.selectedDate;
+      });
       if (stageMatches.length === 0) {
         const empty = document.createElement("div");
         empty.className = "empty-state";
@@ -1069,6 +1224,7 @@
           document.querySelectorAll(".stage-btn").forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
           state.selectedStage = btn.dataset.stage;
+          state.selectedDate = "ALL";
           renderChronicle();
         });
       });
