@@ -221,9 +221,10 @@
       cursor: pointer;
     }
     .stage-btn.active { color: #fff; border-color: var(--twitch); box-shadow: inset 0 0 0 1px var(--twitch); }
-    .groups-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    
+       .groups-grid {
+      display: flex;
+      flex-direction: column;
       gap: 20px;
       margin-bottom: 32px;
     }
@@ -231,35 +232,39 @@
       background: rgba(22, 25, 34, 0.6);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 14px;
+      padding: 14px 16px;
     }
     .round-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 800;
+      color: #c49bff;
       text-transform: uppercase;
       letter-spacing: 0.6px;
       margin-bottom: 12px;
       padding-bottom: 6px;
       border-bottom: 1px solid var(--border-color);
     }
-    .matches-stack { display: flex; flex-direction: column; gap: 12px; }
+    .matches-stack {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 12px;
+    }
     .bracket-wrapper { overflow-x: auto; padding-bottom: 12px; margin-bottom: 24px; }
-    .bracket-grid { display: flex; align-items: stretch; gap: 48px; min-width: max-content; }
-    .bracket-round { display: flex; flex-direction: column; width: 295px; }
-    .bracket-round-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 20px; }
+    .bracket-grid { display: flex; align-items: stretch; gap: 44px; min-width: max-content; }
+    .bracket-round { display: flex; flex-direction: column; width: 270px; }
+    .bracket-round-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 18px; }
     .bracket-node { position: relative; display: flex; flex-direction: column; }
     .bracket-round:not(:last-child) .bracket-node::after {
-      content: ""; position: absolute; right: -24px; top: 50%; width: 24px; height: 2px; background: #3d4457;
+      content: ""; position: absolute; right: -22px; top: 50%; width: 22px; height: 2px; background: #3d4457;
     }
     .bracket-round:not(:first-child) .bracket-node::before {
-      content: ""; position: absolute; left: -24px; top: 50%; width: 24px; height: 2px; background: #3d4457;
+      content: ""; position: absolute; left: -22px; top: 50%; width: 22px; height: 2px; background: #3d4457;
     }
     .bracket-round:not(:last-child) .bracket-node:nth-child(odd)::after {
-      height: calc(50% + 12px); border-top: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
+      height: calc(50% + 10px); border-top: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
     }
     .bracket-round:not(:last-child) .bracket-node:nth-child(even)::after {
-      top: auto; bottom: 50%; height: calc(50% + 12px); border-bottom: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
+      top: auto; bottom: 50%; height: calc(50% + 10px); border-bottom: 2px solid #3d4457; border-right: 2px solid #3d4457; background: transparent;
     }
     .match-card {
       background: var(--bg-card);
@@ -267,36 +272,47 @@
       border-radius: 8px;
       overflow: hidden;
       cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
     }
-    .match-card:hover { border-color: var(--twitch); }
+    .match-card:hover { border-color: var(--twitch); transform: translateY(-2px); }
+    .match-time-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #12141c;
+      border-bottom: 1px solid rgba(42, 47, 61, 0.7);
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #d6b8ff;
+    }
     .team-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 12px;
-      border-bottom: 1px solid rgba(42, 47, 61, 0.6);
+      padding: 6px 10px;
+      border-bottom: 1px solid rgba(42, 47, 61, 0.55);
     }
     .team-row:last-of-type { border-bottom: none; }
     .team-row.winner { background: rgba(145, 70, 255, 0.12); }
     .team-row.winner .team-name { color: #fff; font-weight: 700; }
-    .team-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
-    .team-logo { width: 22px; height: 22px; border-radius: 4px; object-fit: contain; background: #232734; flex-shrink: 0; }
-    .team-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .team-score { font-size: 14px; font-weight: 700; padding-left: 10px; color: var(--text-muted); }
+    .team-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .team-logo { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; background: #232734; flex-shrink: 0; }
+    .team-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .team-score { font-size: 13px; font-weight: 800; padding-left: 8px; color: var(--text-muted); }
     .team-row.winner .team-score { color: var(--twitch); }
     .match-counters {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       background: #12141c;
       border-top: 1px solid var(--border-color);
-      padding: 5px 8px;
-      font-size: 11px;
+      padding: 4px 8px;
+      font-size: 10px;
       font-weight: 700;
     }
     .cnt-guessed { color: var(--green); text-align: left; }
     .cnt-neutral { color: var(--yellow); text-align: center; }
     .cnt-curse { color: var(--red); text-align: right; }
-      
     .clips-slim-list {
       max-width: 680px;
       margin: 0 auto;
@@ -741,6 +757,30 @@
     function createMatchCard(match) {
       const card = document.createElement("div");
       card.className = "match-card";
+      const rawTime = (match.Time || "").trim();
+      const timeHeader = document.createElement("div");
+      timeHeader.className = "match-time-header";
+
+      const timeText = document.createElement("span");
+      if (!rawTime) {
+        timeText.textContent = "🕒 Время уточняется";
+      } else {
+        const baseLabel = /мск|utc|gmt/i.test(rawTime) ? rawTime : rawTime + " МСК";
+        const m = rawTime.match(/(\d{1,2})[:.](\d{2})/);
+        const userOffset = -new Date().getTimezoneOffset(); // минуты от UTC
+        const mskOffset = 180; // МСК = UTC+3
+        if (m && userOffset !== mskOffset) {
+          let totalMins = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + (userOffset - mskOffset);
+          totalMins = ((totalMins % 1440) + 1440) % 1440;
+          const lh = String(Math.floor(totalMins / 60)).padStart(2, "0");
+          const lm = String(totalMins % 60).padStart(2, "0");
+          timeText.textContent = "🕒 " + baseLabel + " (" + lh + ":" + lm + " местн.)";
+        } else {
+          timeText.textContent = "🕒 " + baseLabel;
+        }
+      }
+      timeHeader.appendChild(timeText);
+      card.appendChild(timeHeader);
       const winnerName = (match.Winner || "").trim().toLowerCase();
       const scoreParts = (match.Score || "").split(/[:\-]/);
       const s1 = scoreParts[0] !== undefined ? scoreParts[0].trim() : "-";
